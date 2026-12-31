@@ -260,6 +260,7 @@ export function openMealModal(opts: MealModalOptions) {
               }),
               addedIds: res.data.added_ids ?? [],
               ingredientIds: res.data.ingredient_ids ?? [],
+              reserved: res.data.reserved ?? 0,
               updatedItems: res.data.updated_items ?? [],
               onUndone: async () => {
                 await loadWeek(state.currentWeek!);

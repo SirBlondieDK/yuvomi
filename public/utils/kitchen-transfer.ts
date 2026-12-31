@@ -73,6 +73,7 @@ type TransferAnnouncement = {
   message: string;
   addedIds?: number[];
   ingredientIds?: number[];
+  reserved?: number;
   updatedItems?: RaisedItem[];
   onUndone?: (() => void | Promise<void>) | null;
 };
@@ -335,7 +336,7 @@ export function nothingTransferredMessage({ skipped = 0, usual = 0 }: { skipped?
  *                                    Ansicht neu (der Essensplan etwa zeigt die
  *                                    Zutaten wieder als offen).
  */
-export function announceTransfer({ message, addedIds = [], ingredientIds = [], updatedItems = [], onUndone }: TransferAnnouncement = {} as TransferAnnouncement): void {
+export function announceTransfer({ message, addedIds = [], ingredientIds = [], reserved = 0, updatedItems = [], onUndone }: TransferAnnouncement = {} as TransferAnnouncement): void {
   refreshKitchenBadges();
 
   const ids = Array.isArray(addedIds) ? addedIds.filter((id) => Number.isFinite(Number(id))) : [];
@@ -345,7 +346,7 @@ export function announceTransfer({ message, addedIds = [], ingredientIds = [], u
   // von vornherein ein anderer war.
   const ingredient_ids = Array.isArray(ingredientIds) ? ingredientIds.filter((id) => Number.isFinite(Number(id))) : [];
   const canUndo = mayWritePath('/shopping/items/undo-transfer');
-  const undo = canUndo && (ids.length || updatedItems.length || ingredient_ids.length)
+  const undo = canUndo && (ids.length || updatedItems.length || (reserved > 0 && ingredient_ids.length))
     ? async () => {
         try {
           await api.post('/shopping/items/undo-transfer', {
@@ -359,7 +360,9 @@ export function announceTransfer({ message, addedIds = [], ingredientIds = [], u
           // Nutzer gerade angetippt hat. Ein zweiter Zähler wäre ein Key mit
           // _one/_few/_two-Kategorien über 23 Locales - für eine Bestätigung,
           // die nichts Neues sagt.
-          showToast(t(ids.length ? 'kitchen.transferUndone' : 'kitchen.transferAmountsUndone'), 'info');
+          showToast(!ids.length && !updatedItems.length && reserved > 0
+            ? 'Lagerreservationen er fortrudt'
+            : t(ids.length ? 'kitchen.transferUndone' : 'kitchen.transferAmountsUndone'), 'info');
         } catch (err) {
           showToast(errorSentence(err), 'danger');
         }

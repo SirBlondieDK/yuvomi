@@ -198,6 +198,7 @@ export function openMealPlanImport(container: HTMLElement) {
             }),
             addedIds: data.data.added_ids ?? [],
             ingredientIds: data.data.ingredient_ids ?? [],
+            reserved: data.data.reserved ?? 0,
             updatedItems: data.data.updated_items ?? [],
             onUndone: async () => {
               if (state.activeListId !== listId) return;
