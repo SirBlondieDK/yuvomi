@@ -11,10 +11,10 @@ import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } fro
 import { addDays, cutSeriesAfter, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
 import { moveMealReminders } from '../services/meal-reminders.js';
-import { asksHouseholdAudience, deniedModules, mayWriteModule } from '../authorize/index.ts';
+import { transferMealStock } from '../services/meal-stock.js';
+import { mayReadModule, asksHouseholdAudience, deniedModules, mayWriteModule } from '../authorize/index.ts';
 import { tokenAllows } from '../scopes.js';
 import {
-  handOverToShoppingList,
   handoverTooLarge,
   handoverTooLargeAnswer,
   leaveOut,
@@ -1017,8 +1017,8 @@ function prepareMealHandover(range) {
   const usualSkipped = namesLeftOut(whole.ingredients, dryRun.ingredients);
   if (!dryRun.ingredients.length) return { rows: [], usualSkipped };
   materializeRecipeIngredients(db.get(), [...new Set(dryRun.ingredients.map((i) => i.meal_id))]);
-  const { rows } = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), [], { usual });
-  return { rows, usualSkipped };
+  const source = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), [], { usual });
+  return { ...source, usualSkipped };
 }
 
 /**
@@ -1060,11 +1060,12 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
     return res.status(400).json(handoverTooLargeAnswer());
   }
   const result = withTx(db.get(), () => {
-    const { rows, usualSkipped } = prepareMealHandover({ mealId });
+    const source = prepareMealHandover({ mealId });
+    const { rows, usualSkipped } = source;
     if (!rows.length) {
       return usualSkipped ? { added_ids: [], updated: 0, updated_items: [], skipped: 0, ingredient_ids: [], usual_skipped: usualSkipped } : null;
     }
-    return { ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }), ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
+    return { ...transferMealStock(db.get(), listId, source, mayWriteModule(req, 'pantry') && mayReadModule(req, 'pantry')), ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
   });
 
   if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
@@ -1107,11 +1108,12 @@ router.post('/week-to-shopping-list', requireShoppingWrite, validateRequest(), (
     return res.status(400).json(handoverTooLargeAnswer());
   }
   const result = withTx(db.get(), () => {
-    const { rows, usualSkipped } = prepareMealHandover({ from, to });
+    const source = prepareMealHandover({ from, to });
+    const { rows, usualSkipped } = source;
     if (!rows.length) {
       return usualSkipped ? { added_ids: [], updated: 0, updated_items: [], skipped: 0, ingredient_ids: [], usual_skipped: usualSkipped } : null;
     }
-    return { ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }), ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
+    return { ...transferMealStock(db.get(), listId, source, mayWriteModule(req, 'pantry') && mayReadModule(req, 'pantry')), ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
   });
 
   if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });

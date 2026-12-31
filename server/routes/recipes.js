@@ -19,6 +19,7 @@ import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { mayReadModule, mayWriteModule } from '../authorize/index.ts';
 import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, namesLeftOut, usualIngredientKeys } from '../services/kitchen-handover.js';
 import { assignPantryProduct } from '../services/pantry-products.js';
+import { releaseTaken } from '../services/pantry-reservations.js';
 import { takeIngredientsFromPantry, pantryTakeTooLarge, pantryTakeTooLargeAnswer } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { RECIPE_NUTRITION_COLUMNS } from '../services/health-fields.js';
@@ -808,9 +809,25 @@ router.post('/:id/take-from-pantry', requirePantryWrite, validateRequest(), (/**
 
   // Das Rueckgaengig muss in eine Anfrage passen: sonst absagen, bevor etwas
   // geschrieben wird (in derselben Transaktion gezaehlt wie abgebucht).
-  const result = withTx(db.get(), () => (pantryTakeTooLarge(db.get(), ingredients)
-    ? null
-    : takeIngredientsFromPantry(db.get(), ingredients)));
+  const mealId = req.body?.mealId;
+  if (mealId !== undefined && !mayWriteModule(req, 'meals')) {
+    return res.status(403).json({ error: 'Meal write permission required.', code: 403, reason: 'cross_module_access' });
+  }
+  const result = withTx(db.get(), () => {
+    let source = ingredients;
+    if (mealId !== undefined) {
+      if (!Number.isSafeInteger(mealId) || !db.get().prepare('SELECT 1 FROM meals WHERE id=? AND recipe_id=?').get(mealId,id)) return false;
+      if (quantities === undefined) {
+        const saved = db.get().prepare('SELECT id,name,quantity FROM meal_ingredients WHERE meal_id=? ORDER BY position,id').all(mealId);
+        if (saved.length) source = attachPantryMatches(req, saved);
+      }
+    }
+    if (pantryTakeTooLarge(db.get(), source)) return null;
+    const receipt = takeIngredientsFromPantry(db.get(), source, { freshOnly: mealId !== undefined });
+    if (mealId !== undefined) releaseTaken(db.get(), mealId, receipt);
+    return receipt;
+  });
+  if (result === false) return res.status(409).json({ error: 'The linked meal changed.', code: 409 });
   if (!result) return res.status(400).json(pantryTakeTooLargeAnswer());
   res.json({ data: result });
 });

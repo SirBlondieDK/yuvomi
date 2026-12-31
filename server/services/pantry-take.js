@@ -164,7 +164,7 @@ const round2 = (/** @type {number} */ n) => Math.round(n * 100) / 100;
  *   changes: { pantry_item_id: number, quantity_taken: number }[],
  * }}
  */
-export function takeIngredientsFromPantry(database, ingredients) {
+export function takeIngredientsFromPantry(database, ingredients, { freshOnly = false } = {}) {
   const readProduct = database.prepare('SELECT id, name, unit FROM pantry_products WHERE id = ?');
   // Nur Chargen in der Einheit des Produkts: eine andere wird nicht geraten
   // umgerechnet, sondern bleibt stehen (nach assignPantryProduct gibt es sie
@@ -207,6 +207,7 @@ export function takeIngredientsFromPantry(database, ingredients) {
     let quantityTaken = 0;
     let remaining = 0;
     for (const batch of batches) {
+      if (freshOnly && batch.expires_on && batch.expires_on < today) continue;
       const before = Number(batch.quantity) || 0;
       // Kleiner als die kleinste Menge, die der Vorrat fuehrt (0,01), zaehlt
       // als gedeckt: sonst machte ein Rundungsrest aus „genau aufgebraucht"

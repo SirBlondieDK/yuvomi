@@ -11,7 +11,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { DOSE_RETRY_WINDOW_MS, randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';
 import { mayTakeFromPantry } from './access.ts';
-import { chosenFactor, recipesMod } from './state.ts';
+import { chosenFactor, recipesMod, state } from './state.ts';
 import { refreshPantryStock } from './stock-refresh.ts';
 import { reportError } from './errors.ts';
 import { showChangedRecipe } from './transfer.ts';
@@ -76,8 +76,13 @@ export async function takeRecipeFromPantry(recipe: Recipe, btn: HTMLButtonElemen
     // Die gewaehlten Portionen gehen mit, samt der Zeile je Menge - wie bei
     // transferRecipe(), und aus demselben Grund (409 statt falscher Zutat).
     const factor = chosenFactor(recipe);
-    const body: { quantities?: (string | null)[]; ingredientIds?: Array<number | undefined> } = {};
-    if (factor !== 1) {
+    const body: { mealId?: number; quantities?: (string | null)[]; ingredientIds?: Array<number | undefined> } = {};
+    const query = new URLSearchParams(window.location?.search);
+    const mealId = Number(query.get('mealId'));
+    if (Number(query.get('open')) === recipe.id && Number.isSafeInteger(mealId) && mealId > 0 && mayWritePath('/meals')) {
+      body.mealId = mealId;
+    }
+    if (factor !== 1 && (!body.mealId || state.servingsChoice.has(recipe.id))) {
       // Was der Skalierer nicht umrechnen konnte („½ l", „1,000 g", „eine
       // Prise"), bleibt bei ihm unveraendert stehen. Als Menge hinausgeschickt
       // zoege der Server die UNGESKALIERTE Zahl ab - bei doppelten Portionen
@@ -116,7 +121,7 @@ export async function takeRecipeFromPantry(recipe: Recipe, btn: HTMLButtonElemen
     const undo = changes.length && mayWritePath('/pantry/take/undo')
       ? async () => {
           try {
-            await api.post('/pantry/take/undo', { changes });
+            await api.post('/pantry/take/undo', { changes, ...(res.data.reservationUndo ? { reservationUndo: res.data.reservationUndo } : {}) });
             refreshKitchenBadges();
             // The message outlives a change of the kitchen tab: the page shown now, not the one of the take.
             void refreshPantryStock(recipesMod._container);

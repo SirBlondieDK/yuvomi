@@ -140,6 +140,32 @@ export function convertPantryQuantity(quantity: number, from: string, to: string
  * geratener Abzug waere schlimmer als einer, den man von Hand nachholt.
  */
 const UNIT_ALIASES: Map<string, [string, number]> = new Map(Object.entries({
+  // Danish ingredient units
+  styk: ['pcs', 1],
+  stykke: ['pcs', 1],
+  stykker: ['pcs', 1],
+  pakke: ['pkg', 1],
+  pakker: ['pkg', 1],
+  pk: ['pkg', 1],
+  'dåse': ['can', 1],
+  'dåser': ['can', 1],
+  flaske: ['bottle', 1],
+  flasker: ['bottle', 1],
+  pose: ['bag', 1],
+  poser: ['bag', 1],
+  tuber: ['tube', 1],
+  rulle: ['roll', 1],
+  ruller: ['roll', 1],
+  'æske': ['box', 1],
+  'æsker': ['box', 1],
+  portioner: ['portion', 1],
+  spiseske: ['ml', 15],
+  spiseskeer: ['ml', 15],
+  spsk: ['ml', 15],
+  teske: ['ml', 5],
+  teskeer: ['ml', 5],
+  tsk: ['ml', 5],
+
   g: ['g', 1], gr: ['g', 1], gramm: ['g', 1], gram: ['g', 1], grams: ['g', 1],
   kg: ['kg', 1], kilo: ['kg', 1], kilogramm: ['kg', 1], kilogram: ['kg', 1], kilograms: ['kg', 1],
   ml: ['ml', 1], milliliter: ['ml', 1], millilitre: ['ml', 1], milliliters: ['ml', 1], millilitres: ['ml', 1],

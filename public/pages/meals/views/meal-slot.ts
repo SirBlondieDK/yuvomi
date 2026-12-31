@@ -196,7 +196,7 @@ function recipeLink(meal: Meal): Markup {
   if (meal.recipe_id && recipesReachable()) {
     return html`<a class="meal-card__action-btn meal-card__action-btn--recipe"
             data-action="open-linked-recipe"
-            href="/recipes?open=${encodeURIComponent(meal.recipe_id)}"
+            href="/recipes?open=${encodeURIComponent(meal.recipe_id)}&mealId=${meal.id}"
             aria-label="${t('meals.viewRecipeNamed', { title: meal.title })}"
             title="${t('meals.openRecipe')}"
           ><i data-lucide="chef-hat" class="icon-md" aria-hidden="true"></i></a>`;

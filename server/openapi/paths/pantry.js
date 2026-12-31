@@ -122,6 +122,7 @@ function takeUndoPath() {
         type: 'object',
         required: ['changes'],
         properties: {
+          reservationUndo: { type: 'string', maxLength: 36 },
           changes: {
             type: 'array', maxItems: MAX_PANTRY_TAKE_CHANGES,
             items: {

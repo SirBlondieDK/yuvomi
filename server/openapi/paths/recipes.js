@@ -151,6 +151,7 @@ function takeFromPantryPath() {
             schema: {
               type: 'object',
               properties: {
+                mealId: { type: 'integer', minimum: 1, description: 'Linked meal to consume using its saved quantities. Requires meal write access.' },
                 quantities: {
                   type: 'array',
                   maxItems: MAX_INGREDIENTS,

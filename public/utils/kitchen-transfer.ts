@@ -345,7 +345,7 @@ export function announceTransfer({ message, addedIds = [], ingredientIds = [], u
   // von vornherein ein anderer war.
   const ingredient_ids = Array.isArray(ingredientIds) ? ingredientIds.filter((id) => Number.isFinite(Number(id))) : [];
   const canUndo = mayWritePath('/shopping/items/undo-transfer');
-  const undo = canUndo && (ids.length || updatedItems.length)
+  const undo = canUndo && (ids.length || updatedItems.length || ingredient_ids.length)
     ? async () => {
         try {
           await api.post('/shopping/items/undo-transfer', {

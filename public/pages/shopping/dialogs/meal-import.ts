@@ -20,7 +20,7 @@ import { renderListContent } from '../views/list.ts';
 import { loadLists, loadItems } from '../data.ts';
 import { reportError } from '../errors.ts';
 
-type PreviewItem = { name: string; quantity: string | null; outcome: 'added' | 'updated' | 'skipped'; usual?: boolean };
+type PreviewItem = { name: string; quantity: string | null; outcome: 'added' | 'updated' | 'skipped'; covered?: boolean; usual?: boolean };
 
 export function openMealPlanImport(container: HTMLElement) {
   if (!state.activeListId) return;
@@ -74,7 +74,7 @@ export function openMealPlanImport(container: HTMLElement) {
       let noneChosen = false;
       function drawItems(items: PreviewItem[]) {
         // Was schon auf der Liste steht und sich nicht aendert, ist keine Wahl.
-        const choices = items.filter((item) => item.outcome !== 'skipped');
+        const choices = items.filter((item) => item.covered || item.outcome !== 'skipped');
         if (!choices.length && !listDrawn) return;
         listDrawn = true;
         draw(panel.querySelector('#shopping-import-items')!, choices.length ? html`
@@ -130,7 +130,9 @@ export function openMealPlanImport(container: HTMLElement) {
           // Gezaehlt wird, was NEU auf die Liste kommt (R23, D2) - vorher die
           // Zahl der Quellzutaten, die zusammengefasste und schon vorhandene
           // mitzaehlte. Was schon darauf steht, sagt ein zweiter Satz.
+          const reserved = Number(data.data?.reserved) || 0;
           const parts = [];
+          if (reserved) parts.push(`Fra lageret · ${reserved} ingredienslinjer`);
           if (added) {
             parts.push(t('shopping.importMealsPreview', {
               count: added,
@@ -139,7 +141,7 @@ export function openMealPlanImport(container: HTMLElement) {
           }
           if (updated) parts.push(t('shopping.importMealsPreviewUpdated', { number: updated }));
           if (skipped) parts.push(t(added || updated ? 'shopping.importMealsPreviewSkipped' : 'kitchen.transferAllPresent', { count: skipped }));
-          noneChosen = !added && !updated && items.some((item) => item.outcome !== 'skipped');
+          noneChosen = !reserved && !added && !updated && items.some((item) => item.covered || item.outcome !== 'skipped');
           if (noneChosen) previewEl.textContent = t('shopping.importMealsNoneChosen');
           else if (transferred) previewEl.textContent = parts.join(' ');
           else previewEl.textContent = usual ? nothingTransferredMessage({ usual }) : t('shopping.importMealsEmpty');
@@ -173,7 +175,7 @@ export function openMealPlanImport(container: HTMLElement) {
             if (previewEl) previewEl.textContent = usual ? nothingTransferredMessage({ usual }) : t('shopping.importMealsEmpty');
             return;
           }
-          if (!data.data.added && !data.data.updated) {
+          if (!data.data.added && !data.data.updated && !data.data.reserved) {
             closeModal({ force: true, context: modalContext });
             showToast(nothingTransferredMessage({ skipped, usual }), 'info');
             return;
@@ -191,7 +193,7 @@ export function openMealPlanImport(container: HTMLElement) {
           // trug ("3 Zutaten auf  übernommen.").
           const listName = state.lists.find((l) => l.id === listId)?.name ?? '';
           announceTransfer({
-            message: transferMessage('meals.transferSuccess', {
+            message: data.data.reserved && !data.data.added && !data.data.updated ? 'Reserveret på lageret' : transferMessage('meals.transferSuccess', {
               added: Number(data.data.added) || 0, updated: Number(data.data.updated) || 0, skipped, usual, list: listName,
             }),
             addedIds: data.data.added_ids ?? [],

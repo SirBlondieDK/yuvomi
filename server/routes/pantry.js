@@ -39,9 +39,10 @@ import {
   assignPantryProduct, productKey, writeMinimumThrough, deletePantryBatch, loadPantryProduct,
   editPantryProduct, mergePantryProducts, deletePantryProductWithBatches,
 } from '../services/pantry-products.js';
+import { undoMealTake } from '../services/pantry-reservations.js';
 import { restoreTakenFromPantry } from '../services/pantry-take.js';
 import { todayKey as householdToday, householdTimeZone, utcToWall } from '../utils/timezone.js';
-import { mayReadModule } from '../authorize/index.ts';
+import { mayReadModule, mayWriteModule } from '../authorize/index.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { categoryIconName } from '../services/icon-name.js';
 
@@ -694,7 +695,11 @@ router.post('/take/undo', validateRequest(), (/** @type {any} */ req, /** @type 
     .filter((/** @type {any} */ c) => c.pantry_item_id > 0 && Number.isFinite(c.quantity_taken) && c.quantity_taken > 0);
   if (!changes.length) return res.json({ data: { restored: 0 } });
 
-  const result = withTx(db.get(), () => restoreTakenFromPantry(db.get(), changes));
+  const token = req.body.reservationUndo;
+  if (token !== undefined && !mayWriteModule(req, 'meals')) return res.status(403).json({ error: 'Meal write permission required.', code: 403 });
+  const restore = () => restoreTakenFromPantry(db.get(), changes);
+  const result = withTx(db.get(), () => token === undefined ? restore() : undoMealTake(db.get(), token, changes, restore));
+  if (!result) return res.status(409).json({ error: 'Invalid or already used meal receipt.', code: 409 });
   res.json({ data: result });
 });
 

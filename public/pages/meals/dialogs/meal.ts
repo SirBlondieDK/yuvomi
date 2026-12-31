@@ -12,7 +12,7 @@ import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { announceTransfer, transferMessage, nothingTransferredMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
-import { scaleQuantityText } from '/utils/scale-quantity.ts';
+import { scaleQuantityText, servingsFactor } from '/utils/scale-quantity.ts';
 import { servingsStepperHtml, wireServingsSteppers } from '/utils/servings-stepper.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
@@ -131,6 +131,7 @@ export function openMealModal(opts: MealModalOptions) {
         servingsSlot.insertAdjacentHTML('beforeend', servingsStepperHtml({
           id: 'modal-servings',
           base: recipe.servings ?? null,
+          value: recipe.servings ? 6 : 1,
         }));
         if (window.lucide) lucide.createIcons({ el: servingsSlot });
       };
@@ -159,7 +160,7 @@ export function openMealModal(opts: MealModalOptions) {
         panel.querySelector('#modal-notes').value = recipe.notes || '';
         panel.querySelector('#modal-recipe-url').value = recipe.recipe_url || '';
 
-        fillRowsFromRecipe(recipe, 1);
+        fillRowsFromRecipe(recipe, servingsFactor(recipe.servings ?? null, recipe.servings ? 6 : 1));
       };
 
       recipeSelect?.addEventListener('change', () => applyRecipe(recipeSelect.value));
@@ -243,7 +244,7 @@ export function openMealModal(opts: MealModalOptions) {
         const dialog = captureModalContext();
         try {
           const res = await api.post(`/meals/${state.modal.meal.id}/to-shopping-list`, { listId });
-          if (res.data.transferred > 0 || res.data.updated > 0) {
+          if (res.data.transferred > 0 || res.data.updated > 0 || res.data.reserved > 0) {
             await reloadAfterSave(() => loadWeek(state.currentWeek!));
             // Nur diesen Dialog (#1997).
             closeModal({ force: true, context: dialog });
@@ -251,7 +252,7 @@ export function openMealModal(opts: MealModalOptions) {
             // Dieselbe Meldung, Standzeit und Rücknahme wie am Slot-Knopf: es ist
             // derselbe Transfer, nur ein anderer Auslöser.
             announceTransfer({
-              message: transferMessage('meals.transferSuccess', {
+              message: res.data.reserved && !res.data.transferred && !res.data.updated ? 'Reserveret på lageret' : transferMessage('meals.transferSuccess', {
                 added: res.data.transferred,
                 updated: res.data.updated ?? 0,
                 skipped: res.data.skipped ?? 0, usual: res.data.usual_skipped ?? 0,

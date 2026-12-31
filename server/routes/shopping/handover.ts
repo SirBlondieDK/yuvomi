@@ -4,6 +4,7 @@
  *          meal plan and the pantry.
  */
 
+import { previewMealStock, transferMealStock } from '../../services/meal-stock.js';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, date, collectErrors, MAX_SHORT } from '../../api/formats.ts';
@@ -279,6 +280,7 @@ export function registerHandoverRoutes(router: any) {
     const exclude: string[] = req.body.exclude ?? [];
     const include: string[] = req.body.include ?? [];
     const usual = usualIngredientKeys(db.get());
+    const stock = mayWriteModule(req, 'pantry') && mayReadModule(req, 'pantry');
     const whole = mealPlanSource(db.get(), range, { materialize: false });
     const counted = leaveOut(whole, exclude, { usual, include });
     // Said like on every other kitchen path (#3792); what somebody left out by hand does not count.
@@ -288,6 +290,10 @@ export function registerHandoverRoutes(router: any) {
     if (req.body.preview === true) {
       const { ingredients, rows, meals } = counted;
       if (!whole.ingredients.length) return res.json({ data: { ...empty, preview: true } });
+      if (stock) {
+        const preview = previewMealStock(db.get(), listId, counted, whole, usual);
+        return res.json({ data: { transferred: ingredients.length, meals, ...leftAtHome, preview: true, ...preview } });
+      }
       const { added, updated, skipped } = previewHandover(db.get(), listId, rows);
       // ALLE Zutaten, auch die abgewaehlten und ueblichen: sonst liesse sich keine zurueckholen.
       const items = previewItems(db.get(), listId, whole.rows, usual);
@@ -304,8 +310,8 @@ export function registerHandoverRoutes(router: any) {
       }
       const activeMealIds = [...new Set(dryRun.ingredients.map((i: any) => i.meal_id))];
       materializeRecipeIngredients(db.get(), activeMealIds);
-      const { ingredients, rows, meals } = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), exclude, { usual: usualNow, include });
-      return { transferred: ingredients.length, meals, ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }) };
+      const source = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), exclude, { usual: usualNow, include });
+      return { transferred: source.ingredients.length, meals: source.meals, ...transferMealStock(db.get(), listId, source, stock) };
     });
     res.json({ data: { ...result, added: result.added_ids.length, ...leftAtHome } });
   });

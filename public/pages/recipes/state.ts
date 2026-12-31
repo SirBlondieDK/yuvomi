@@ -59,7 +59,9 @@ export const state: RecipesPageState = {
 
 /** Die gewaehlten Portionen eines Rezepts (sonst seine eigenen bzw. 1). */
 export function chosenServings(recipe: Recipe) {
-  return state.servingsChoice.get(recipe.id) ?? recipe.servings ?? 1;
+  const search = new URLSearchParams(globalThis.location?.search);
+  const linked = Number(search.get('open')) === recipe.id && Number(search.get('mealId')) > 0;
+  return state.servingsChoice.get(recipe.id) ?? (linked && recipe.servings ? 6 : recipe.servings ?? 1);
 }
 
 /** Der Faktor der aktuellen Wahl gegenueber den gespeicherten Mengen. */
