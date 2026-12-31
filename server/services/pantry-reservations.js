@@ -24,15 +24,7 @@ export function ensurePantryReservations(database) {
       WHERE ingredient_id = NEW.id;
     END;
 
-    CREATE TRIGGER IF NOT EXISTS pantry_release_on_edit
-    AFTER UPDATE OF name, quantity, meal_id ON meal_ingredients
-    WHEN OLD.name IS NOT NEW.name
-      OR OLD.quantity IS NOT NEW.quantity
-      OR OLD.meal_id IS NOT NEW.meal_id
-    BEGIN
-      DELETE FROM pantry_reservations
-      WHERE ingredient_id = NEW.id;
-    END;
+    DROP TRIGGER IF EXISTS pantry_release_on_edit;
 
     CREATE TRIGGER IF NOT EXISTS pantry_release_on_delete
     AFTER DELETE ON meal_ingredients
@@ -59,17 +51,19 @@ export function ensurePantryReservations(database) {
       ingredient_key TEXT NOT NULL, product_id INTEGER NOT NULL REFERENCES pantry_products(id) ON DELETE CASCADE,
       quantity REAL NOT NULL, PRIMARY KEY(token,ingredient_id)
     );
-    CREATE TRIGGER IF NOT EXISTS pantry_reset_changed_ingredient
+    DROP TRIGGER IF EXISTS pantry_reset_changed_ingredient;
+    CREATE TRIGGER pantry_reset_changed_ingredient
     AFTER UPDATE OF name,quantity,meal_id ON meal_ingredients
     WHEN OLD.name IS NOT NEW.name OR OLD.quantity IS NOT NEW.quantity OR OLD.meal_id IS NOT NEW.meal_id
     BEGIN
-      UPDATE meal_ingredients SET on_shopping_list=0 WHERE id=NEW.id;
+      UPDATE meal_ingredients SET on_shopping_list=0 WHERE id=NEW.id
+        AND EXISTS(SELECT 1 FROM pantry_reservations WHERE ingredient_id=NEW.id);
+      DELETE FROM pantry_take_releases WHERE ingredient_id=NEW.id;
     END;
     CREATE TRIGGER IF NOT EXISTS pantry_forget_undo
     AFTER UPDATE OF on_shopping_list ON meal_ingredients WHEN NEW.on_shopping_list=0
     BEGIN
       DELETE FROM pantry_take_releases WHERE ingredient_id=NEW.id;
-      DELETE FROM pantry_reservations WHERE ingredient_id=NEW.id;
     END;
     CREATE TRIGGER IF NOT EXISTS pantry_reset_recipe
     AFTER UPDATE OF recipe_id ON meals WHEN NEW.recipe_id IS NOT OLD.recipe_id

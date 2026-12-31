@@ -127,3 +127,11 @@ test('undo after unlink cannot resurrect a reservation',()=>{
   assert.equal(stock(),750);
   assert.equal(reserved(),0);
 });
+
+test('edits preserve existing shopping marks on non-reserved lines',()=>{
+  const {d,run}=fixture();
+  d.exec("DELETE FROM pantry_product_matches");
+  run();
+  d.exec("UPDATE meal_ingredients SET quantity='300 g' WHERE id=1");
+  assert.equal(d.prepare('SELECT on_shopping_list FROM meal_ingredients WHERE id=1').get().on_shopping_list,1);
+});
